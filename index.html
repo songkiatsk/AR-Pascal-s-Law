@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>AR Physics Lab: Pascal's Law | ห้องปฏิบัติการฟิสิกส์ AR: กฎของปาสคาล</title>
+    
+    <!-- Essential fonts for Thai support -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;600;700&display=swap" rel="stylesheet">
+    
+    <!-- AR.js with A-Frame and Physics -->
+    <script src="https://aframe.io/releases/1.4.0/aframe.min.js"></script>
+    <script src="https://raw.githack.com/AR-js-org/AR.js/3.4.5/aframe/build/aframe-ar.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/c-frame/aframe-physics-system@v4.2.2/dist/aframe-physics-system.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/cannon@0.20.0/build/cannon.min.js"></script>
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+    <meta name="theme-color" content="#1e40af">
+    
+    <style>
+        body {
+            font-family: 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            overflow-x: hidden;
+        }
+        
+        /* AR Scene Container */
+        #ar-scene {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        
+        /* Educational UI Overlay */
+        .ui-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+            font-size: 14px;
+        }
+        
+        /* Top Information Panel */
+        .info-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            pointer-events: auto;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        /* Bottom Control Panel */
+        .control-panel {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.9);
+            padding: 20px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            pointer-events: auto;
+        }
+        
+        /* Interactive Controls */
+        .control-group {
+            margin-bottom: 15px;
+        }
+        
+        .control-label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #fbbf24;
+        }
+        
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .slider {
+            flex: 1;
+            -webkit-appearance: none;
+            appearance: none;
+            height: 8px;
+            border-radius: 4px;
+            background: linear-gradient(90deg, #3b82f6, #8b5cf6);
+            outline: none;
+            opacity: 0.8;
+            transition: opacity 0.2s;
+        }
+        
+        .slider:hover {
+            opacity: 1;
+        }
+        
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #ffffff;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+        }
+        
+        .value-display {
+            min-width: 80px;
+            text-align: center;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 12px;
+        }
+        
+        /* Calculation Display */
+        .calculations {
+            background: rgba(34, 197, 94, 0.2);
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            border: 1px solid rgba(34, 197, 94, 0.3);
+        }
+        
+        .calc-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            align-items: center;
+        }
+        
+        .calc-formula {
+            font-family: 'Courier New', monospace;
+            color: #fbbf24;
+        }
+        
+        /* Language Toggle */
+        .language-toggle {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            border: none;
+            color: white;
+            padding: 12px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 12px;
+            pointer-events: auto;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        /* Loading Screen */
+        .loading-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            transition: opacity 0.5s ease;
+        }
+        
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top: 4px solid white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            .info-panel, .control-panel {
+                left: 10px;
+                right: 10px;
+                padding: 15px;
+            }
+            
+            .ui-overlay {
+                font-size: 12px;
+            }
+            
+            .slider-container {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .value-display {
+                min-width: 60px;
+                font-size: 11px;
+            }
+        }
+        
+        /* AR Instructions */
+        .ar-instructions {
+            text-align: center;
+            color: rgba(255, 255, 255, 0.8);
+            margin-top: 10px;
+            font-size: 12px;
+        }
+        
+        /* Educational Annotations */
+        .annotation {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 11px;
+            max-width: 200px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            pointer-events: auto;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .annotation:hover {
+            transform: scale(1.05);
+            background: rgba(0, 0, 0, 0.9);
+        }
+        
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div class="loading-screen" id="loadingScreen">
+        <div class="loading-spinner"></div>
+        <h2>AR Physics Lab Loading...</h2>
+        <p>กำลังโหลดห้องปฏิบัติการฟิสิกส์ AR...</p>
+        <div class="ar-instructions">
+            <p>🎯 Point camera at AR marker when ready</p>
+            <p>🎯 หันกล้องไปที่ AR marker เมื่อพร้อม</p>
+        </div>
+    </div>
+    
+    <!-- Language Toggle -->
+    <button class="language-toggle" onclick="toggleLanguage()">
+        <span id="langButton">🇹🇭 ไทย</span>
+    </button>
+    
+    <!-- AR Scene -->
+    <a-scene 
+        id="ar-scene"
+        embedded 
+        arjs="sourceType: webcam; patternRatio: 0.8; trackingMethod: best; debugUIEnabled: false;" 
+        physics="driver: cannon; debug: false; friction: 0.3; restitution: 0.4"
+        vr-mode-ui="enabled: false"
+        loading-screen="enabled: false"
+        renderer="antialias: true; colorManagement: true; sortObjects: true"
+    >
+        <!-- Assets -->
+        <a-assets>
+            <!-- Materials -->
+            <a-mixin id="cylinder-material" material="color: #3b82f6; metalness: 0.3; roughness: 0.4"></a-mixin>
+            <a-mixin id="piston-material" material="color: #fbbf24; metalness: 0.5; roughness: 0.2"></a-mixin>
+            <a-mixin id="fluid-material" material="color: #06b6d4; opacity: 0.7; transparent: true"></a-mixin>
+            <a-mixin id="pressure-indicator" material="color: #ef4444; opacity: 0.8; transparent: true"></a-mixin>
+        </a-assets>
+        
+        <!-- AR Marker -->
+        <a-marker 
+            preset="hiro"
+            raycaster="objects: .raycastable"
+            emitevents="true"
+            cursor="fuse: false; rayOrigin: mouse"
+            id="markerA"
+        >
+            <!-- Main Hydraulic System -->
+            <a-entity id="hydraulicSystem" position="0 0 0">
+                
+                <!-- Base Platform -->
+                <a-box 
+                    position="0 -0.3 0" 
+                    width="4" 
+                    height="0.1" 
+                    depth="2" 
+                    color="#374151"
+                    static-body
+                ></a-box>
+                
+                <!-- Left Cylinder (Small) -->
+                <a-entity id="leftCylinder" position="-1.5 0 0">
+                    <a-cylinder 
+                        position="0 0 0" 
+                        radius="0.3" 
+                        height="1.5" 
+                        mixin="cylinder-material"
+                        static-body
+                    ></a-cylinder>
+                    
+                    <!-- Left Piston -->
+                    <a-cylinder 
+                        id="leftPiston"
+                        position="0 -0.2 0" 
+                        radius="0.28" 
+                        height="0.1" 
+                        mixin="piston-material"
+                        dynamic-body="mass: 1"
+                        constraint="target: #leftCylinder; type: pointToPoint"
+                    ></a-cylinder>
+                    
+                    <!-- Fluid in Left Cylinder -->
+                    <a-cylinder 
+                        id="leftFluid"
+                        position="0 -0.5 0" 
+                        radius="0.25" 
+                        height="0.8" 
+                        mixin="fluid-material"
+                    ></a-cylinder>
+                    
+                    <!-- Force Arrow -->
+                    <a-cone 
+                        id="forceArrow"
+                        position="0 1 0" 
+                        radius-bottom="0.1" 
+                        radius-top="0" 
+                        height="0.3" 
+                        color="#ef4444"
+                        rotation="0 0 180"
+                        animation="property: position; to: 0 0.5 0; dur: 1000; direction: alternate; loop: true"
+                    ></a-cone>
+                </a-entity>
+                
+                <!-- Right Cylinder (Large) -->
+                <a-entity id="rightCylinder" position="1.5 0 0">
+                    <a-cylinder 
+                        position="0 0 0" 
+                        radius="0.6" 
+                        height="1.5" 
+                        mixin="cylinder-material"
+                        static-body
+                    ></a-cylinder>
+                    
+                    <!-- Right Piston -->
+                    <a-cylinder 
+                        id="rightPiston"
+                        position="0 -0.2 0" 
+                        radius="0.58" 
+                        height="0.1" 
+                        mixin="piston-material"
+                        dynamic-body="mass: 2"
+                        constraint="target: #rightCylinder; type: pointToPoint"
+                    ></a-cylinder>
+                    
+                    <!-- Fluid in Right Cylinder -->
+                    <a-cylinder 
+                        id="rightFluid"
+                        position="0 -0.5 0" 
+                        radius="0.55" 
+                        height="0.8" 
+                        mixin="fluid-material"
+                    ></a-cylinder>
+                    
+                    <!-- Load -->
+                    <a-box 
+                        id="load"
+                        position="0 0.5 0" 
+                        width="0.8" 
+                        height="0.3" 
+                        depth="0.8" 
+                        color="#7c3aed"
+                        dynamic-body="mass: 5"
+                    ></a-box>
+                </a-entity>
+                
+                <!-- Connecting Pipe -->
+                <a-cylinder 
+                    position="0 -0.65 0" 
+                    radius="0.05" 
+                    height="3" 
+                    rotation="0 0 90" 
+                    color="#6b7280"
+                ></a-cylinder>
+                
+                <!-- Pressure Visualization Particles -->
+                <a-entity id="pressureParticles" position="0 0 0">
+                    <!-- Pressure indicators will be generated dynamically -->
+                </a-entity>
+                
+                <!-- Educational Labels -->
+                <a-text 
+                    id="smallPistonLabel"
+                    position="-1.5 -1.2 0" 
+                    value="Small Piston\nพิสตันเล็ก" 
+                    align="center" 
+                    color="#fbbf24"
+                    scale="0.5 0.5 0.5"
+                ></a-text>
+                
+                <a-text 
+                    id="largePistonLabel"
+                    position="1.5 -1.2 0" 
+                    value="Large Piston\nพิสตันใหญ่" 
+                    align="center" 
+                    color="#fbbf24"
+                    scale="0.5 0.5 0.5"
+                ></a-text>
+            </a-entity>
+            
+            <!-- Lighting -->
+            <a-light type="ambient" color="#404040"></a-light>
+            <a-light type="directional" position="2 4 2" color="#ffffff" intensity="1"></a-light>
+        </a-marker>
+        
+        <!-- Camera -->
+        <a-entity camera></a-entity>
+    </a-scene>
+    
+    <!-- UI Overlay -->
+    <div class="ui-overlay">
+        <!-- Information Panel -->
+        <div class="info-panel">
+            <h3 id="title">Pascal's Law Demonstration | การสาธิตกฎของปาสคาล</h3>
+            <p id="description">
+                Adjust the force on the small piston and observe how pressure is transmitted through the fluid to create a larger force on the big piston.
+            </p>
+            <div class="ar-instructions">
+                <p id="instructions">📱 Point your device at the AR marker to start the simulation</p>
+            </div>
+        </div>
+        
+        <!-- Control Panel -->
+        <div class="control-panel">
+            <!-- Force Control -->
+            <div class="control-group">
+                <label class="control-label" id="forceLabel">
+                    Applied Force (F₁) | แรงที่กระทำ: <span id="forceValue">50</span> N
+                </label>
+                <div class="slider-container">
+                    <input type="range" id="forceSlider" class="slider" min="10" max="200" value="50" step="10">
+                    <div class="value-display" id="forceDisplay">50 N</div>
+                </div>
+            </div>
+            
+            <!-- Small Piston Area -->
+            <div class="control-group">
+                <label class="control-label" id="area1Label">
+                    Small Piston Area (A₁) | พื้นที่พิสตันเล็ก: <span id="area1Value">0.28</span> m²
+                </label>
+                <div class="slider-container">
+                    <input type="range" id="area1Slider" class="slider" min="0.1" max="0.5" value="0.28" step="0.01">
+                    <div class="value-display" id="area1Display">0.28 m²</div>
+                </div>
+            </div>
+            
+            <!-- Large Piston Area -->
+            <div class="control-group">
+                <label class="control-label" id="area2Label">
+                    Large Piston Area (A₂) | พื้นที่พิสตันใหญ่: <span id="area2Value">1.13</span> m²
+                </label>
+                <div class="slider-container">
+                    <input type="range" id="area2Slider" class="slider" min="0.5" max="2.0" value="1.13" step="0.01">
+                    <div class="value-display" id="area2Display">1.13 m²</div>
+                </div>
+            </div>
+            
+            <!-- Live Calculations -->
+            <div class="calculations">
+                <h4 id="calcTitle">Pascal's Law Calculations | การคำนวณตามกฎของปาสคาล</h4>
+                
+                <div class="calc-row">
+                    <span id="pressureLabel">Pressure (P):</span>
+                    <span class="calc-formula" id="pressureCalc">P = 50 ÷ 0.28 = 179 Pa</span>
+                </div>
+                
+                <div class="calc-row">
+                    <span id="outputForceLabel">Output Force (F₂):</span>
+                    <span class="calc-formula" id="outputForceCalc">F₂ = 179 × 1.13 = 202 N</span>
+                </div>
+                
+                <div class="calc-row">
+                    <span id="mechanicalAdvLabel">Mechanical Advantage:</span>
+                    <span class="calc-formula" id="mechanicalAdvCalc">MA = 1.13 ÷ 0.28 = 4.0×</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript Implementation -->
+    <script>
+        // Global variables
+        let currentLanguage = 'en';
+        let isARReady = false;
+        
+        // Physics simulation variables
+        let appliedForce = 50;
+        let smallPistonArea = 0.28;
+        let largePistonArea = 1.13;
+        
+        // Translations
+        const translations = {
+            en: {
+                title: "Pascal's Law Demonstration",
+                description: "Adjust the force on the small piston and observe how pressure is transmitted through the fluid to create a larger force on the big piston.",
+                instructions: "📱 Point your device at the AR marker to start the simulation",
+                forceLabel: "Applied Force (F₁):",
+                area1Label: "Small Piston Area (A₁):",
+                area2Label: "Large Piston Area (A₂):",
+                calcTitle: "Pascal's Law Calculations",
+                pressureLabel: "Pressure (P):",
+                outputForceLabel: "Output Force (F₂):",
+                mechanicalAdvLabel: "Mechanical Advantage:",
+                langButton: "🇬🇧 English"
+            },
+            th: {
+                title: "การสาธิตกฎของปาสคาล",
+                description: "ปรับแรงที่กระทำกับพิสตันเล็ก และสังเกตการถ่ายทอดความดันผ่านของเหลวเพื่อสร้างแรงที่ใหญ่กว่าบนพิสตันใหญ่",
+                instructions: "📱 หันอุปกรณ์ของคุณไปที่ AR marker เพื่อเริ่มจำลอง",
+                forceLabel: "แรงที่กระทำ (F₁):",
+                area1Label: "พื้นที่พิสตันเล็ก (A₁):",
+                area2Label: "พื้นที่พิสตันใหญ่ (A₂):",
+                calcTitle: "การคำนวณตามกฎของปาสคาล",
+                pressureLabel: "ความดัน (P):",
+                outputForceLabel: "แรงขาออก (F₂):",
+                mechanicalAdvLabel: "ประโยชน์เชิงกล:",
+                langButton: "🇹🇭 ไทย"
+            }
+        };
+        
+        // Initialize application
+        document.addEventListener('DOMContentLoaded', function() {
+            // Hide loading screen after 3 seconds or when AR is ready
+            setTimeout(() => {
+                document.getElementById('loadingScreen').style.opacity = '0';
+                setTimeout(() => {
+                    document.getElementById('loadingScreen').style.display = 'none';
+                }, 500);
+            }, 3000);
+            
+            setupEventListeners();
+            setupARCallbacks();
+            updateCalculations();
+            updateLanguage();
+            
+            // Service Worker registration for PWA
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('/sw.js')
+                    .then(registration => console.log('SW registered'))
+                    .catch(error => console.log('SW registration failed'));
+            }
+        });
+        
+        // Event Listeners Setup
+        function setupEventListeners() {
+            // Force slider
+            const forceSlider = document.getElementById('forceSlider');
+            forceSlider.addEventListener('input', function() {
+                appliedForce = parseFloat(this.value);
+                updateCalculations();
+                updatePhysicsSimulation();
+            });
+            
+            // Area sliders
+            document.getElementById('area1Slider').addEventListener('input', function() {
+                smallPistonArea = parseFloat(this.value);
+                updateCalculations();
+                updatePistonSizes();
+            });
+            
+            document.getElementById('area2Slider').addEventListener('input', function() {
+                largePistonArea = parseFloat(this.value);
+                updateCalculations();
+                updatePistonSizes();
+            });
+        }
+        
+        // AR Callbacks Setup
+        function setupARCallbacks() {
+            // AR marker found
+            document.querySelector('#markerA').addEventListener('markerFound', function() {
+                isARReady = true;
+                startPhysicsSimulation();
+                createPressureVisualization();
+            });
+            
+            // AR marker lost
+            document.querySelector('#markerA').addEventListener('markerLost', function() {
+                isARReady = false;
+            });
+        }
+        
+        // Update calculations and display
+        function updateCalculations() {
+            // Pascal's Law: P = F/A, F₂ = P × A₂
+            const pressure = appliedForce / smallPistonArea;
+            const outputForce = pressure * largePistonArea;
+            const mechanicalAdvantage = largePistonArea / smallPistonArea;
+            
+            // Update display values
+            document.getElementById('forceValue').textContent = appliedForce;
+            document.getElementById('forceDisplay').textContent = appliedForce + ' N';
+            
+            document.getElementById('area1Value').textContent = smallPistonArea.toFixed(2);
+            document.getElementById('area1Display').textContent = smallPistonArea.toFixed(2) + ' m²';
+            
+            document.getElementById('area2Value').textContent = largePistonArea.toFixed(2);
+            document.getElementById('area2Display').textContent = largePistonArea.toFixed(2) + ' m²';
+            
+            // Update calculations
+            document.getElementById('pressureCalc').textContent = 
+                `P = ${appliedForce} ÷ ${smallPistonArea.toFixed(2)} = ${pressure.toFixed(0)} Pa`;
+            document.getElementById('outputForceCalc').textContent = 
+                `F₂ = ${pressure.toFixed(0)} × ${largePistonArea.toFixed(2)} = ${outputForce.toFixed(0)} N`;
+            document.getElementById('mechanicalAdvCalc').textContent = 
+                `MA = ${largePistonArea.toFixed(2)} ÷ ${smallPistonArea.toFixed(2)} = ${mechanicalAdvantage.toFixed(1)}×`;
+        }
+        
+        // Update physics simulation
+        function updatePhysicsSimulation() {
+            if (!isARReady) return;
+            
+            // Update force arrow animation speed based on applied force
+            const forceArrow = document.getElementById('forceArrow');
+            if (forceArrow) {
+                const animationDuration = Math.max(500, 2000 - appliedForce * 8);
+                forceArrow.setAttribute('animation', 
+                    `property: position; to: 0 ${0.3 + appliedForce / 200} 0; dur: ${animationDuration}; direction: alternate; loop: true`);
+            }
+            
+            // Update piston positions based on Pascal's Law
+            updatePistonPositions();
+        }
+        
+        // Update piston sizes based on areas
+        function updatePistonSizes() {
+            if (!isARReady) return;
+            
+            // Calculate radii from areas (A = πr²)
+            const smallRadius = Math.sqrt(smallPistonArea / Math.PI);
+            const largeRadius = Math.sqrt(largePistonArea / Math.PI);
+            
+            // Update left cylinder and piston
+            const leftCylinder = document.querySelector('#leftCylinder a-cylinder');
+            const leftPiston = document.getElementById('leftPiston');
+            const leftFluid = document.getElementById('leftFluid');
+            
+            if (leftCylinder) {
+                leftCylinder.setAttribute('radius', smallRadius);
+                leftPiston.setAttribute('radius', smallRadius * 0.95);
+                leftFluid.setAttribute('radius', smallRadius * 0.9);
+            }
+            
+            // Update right cylinder and piston
+            const rightCylinder = document.querySelector('#rightCylinder a-cylinder');
+            const rightPiston = document.getElementById('rightPiston');
+            const rightFluid = document.getElementById('rightFluid');
+            
+            if (rightCylinder) {
+                rightCylinder.setAttribute('radius', largeRadius);
+                rightPiston.setAttribute('radius', largeRadius * 0.95);
+                rightFluid.setAttribute('radius', largeRadius * 0.9);
+            }
+        }
+        
+        // Update piston positions
+        function updatePistonPositions() {
+            const pressure = appliedForce / smallPistonArea;
+            const outputForce = pressure * largePistonArea;
+            
+            // Simulate piston movement (simplified)
+            const leftPistonPos = -0.2 - (appliedForce / 1000); // Move down with force
+            const rightPistonPos = -0.2 + (outputForce / 2000); // Move up with output force
+            
+            const leftPiston = document.getElementById('leftPiston');
+            const rightPiston = document.getElementById('rightPiston');
+            
+            if (leftPiston) {
+                leftPiston.setAttribute('position', `0 ${leftPistonPos} 0`);
+            }
+            if (rightPiston) {
+                rightPiston.setAttribute('position', `0 ${rightPistonPos} 0`);
+            }
+        }
+        
+        // Start physics simulation
+        function startPhysicsSimulation() {
+            updatePistonSizes();
+            updatePhysicsSimulation();
+            
+            // Start continuous animation
+            setInterval(() => {
+                if (isARReady) {
+                    updatePhysicsSimulation();
+                    updatePressureVisualization();
+                }
+            }, 100);
+        }
+        
+        // Create pressure visualization
+        function createPressureVisualization() {
+            const pressureParticles = document.getElementById('pressureParticles');
+            
+            // Remove existing particles
+            while (pressureParticles.firstChild) {
+                pressureParticles.removeChild(pressureParticles.firstChild);
+            }
+            
+            // Create pressure indicator particles
+            for (let i = 0; i < 20; i++) {
+                const particle = document.createElement('a-sphere');
+                particle.setAttribute('radius', 0.02);
+                particle.setAttribute('color', '#ef4444');
+                particle.setAttribute('opacity', 0.6);
+                particle.setAttribute('position', 
+                    `${(Math.random() - 0.5) * 3} ${Math.random() - 0.5} ${(Math.random() - 0.5) * 2}`);
+                particle.setAttribute('animation', 
+                    `property: position; to: ${(Math.random() - 0.5) * 3} ${Math.random() - 0.5} ${(Math.random() - 0.5) * 2}; dur: ${2000 + Math.random() * 2000}; loop: true; direction: alternate`);
+                
+                pressureParticles.appendChild(particle);
+            }
+        }
+        
+        // Update pressure visualization
+        function updatePressureVisualization() {
+            const pressure = appliedForce / smallPistonArea;
+            const particles = document.querySelectorAll('#pressureParticles a-sphere');
+            
+            particles.forEach(particle => {
+                const opacity = Math.min(0.8, pressure / 500);
+                particle.setAttribute('opacity', opacity);
+            });
+        }
+        
+        // Language toggle function
+        function toggleLanguage() {
+            currentLanguage = currentLanguage === 'en' ? 'th' : 'en';
+            updateLanguage();
+        }
+        
+        // Update language display
+        function updateLanguage() {
+            const trans = translations[currentLanguage];
+            
+            document.getElementById('title').textContent = trans.title;
+            document.getElementById('description').textContent = trans.description;
+            document.getElementById('instructions').textContent = trans.instructions;
+            document.getElementById('calcTitle').textContent = trans.calcTitle;
+            document.getElementById('pressureLabel').textContent = trans.pressureLabel;
+            document.getElementById('outputForceLabel').textContent = trans.outputForceLabel;
+            document.getElementById('mechanicalAdvLabel').textContent = trans.mechanicalAdvLabel;
+            document.getElementById('langButton').textContent = trans.langButton;
+        }
+        
+        // Performance monitoring
+        function monitorPerformance() {
+            let frameCount = 0;
+            let lastTime = performance.now();
+            
+            function checkFPS() {
+                frameCount++;
+                const currentTime = performance.now();
+                
+                if (currentTime - lastTime >= 1000) {
+                    const fps = Math.round(frameCount * 1000 / (currentTime - lastTime));
+                    if (fps < 30) {
+                        console.warn('Low FPS detected:', fps);
+                        // Reduce particle count or quality if needed
+                    }
+                    frameCount = 0;
+                    lastTime = currentTime;
+                }
+                
+                requestAnimationFrame(checkFPS);
+            }
+            
+            checkFPS();
+        }
+        
+        // Start performance monitoring
+        monitorPerformance();
+    </script>
+</body>
+</html>
